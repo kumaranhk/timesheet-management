@@ -1,0 +1,292 @@
+openapi: 3.0.3
+
+info:
+  title: Timesheet Management APIs
+  description: APIs for managing weekly timesheets, approvals, and reports
+  version: 1.0.0
+
+servers:
+  - url: http://localhost:8080/api
+
+tags:
+  - name: Timesheets
+  - name: Reports
+
+paths:
+
+  /timesheets:
+    post:
+      tags: [Timesheets]
+      summary: Create a new timesheet entry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimesheetRequest"
+      responses:
+        "201":
+          description: Timesheet created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    get:
+      tags: [Timesheets]
+      summary: Get all timesheet entries
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: projectId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: List of timesheet entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TimesheetResponse"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /timesheets/{id}:
+    get:
+      tags: [Timesheets]
+      summary: Get a single timesheet entry by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Timesheet entry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    put:
+      tags: [Timesheets]
+      summary: Update a single timesheet entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TimesheetRequest"
+      responses:
+        "200":
+          description: Timesheet updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TimesheetResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+    delete:
+      tags: [Timesheets]
+      summary: Soft delete a timesheet entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "204":
+          description: Timesheet deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Timesheet deleted successfully
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /timesheets/{id}/approve:
+    post:
+      tags: [Timesheets]
+      summary: Approve a timesheet entry
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Timesheet approved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Timesheet approved successfully
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+  /reports:
+    get:
+      tags: [Reports]
+      summary: Generate timesheet reports
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [WEEKLY, MONTHLY, PROJECT]
+        - name: startDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Report generated
+          content:
+            application/json:
+              schema:
+                type: object
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "500":
+          $ref: "#/components/responses/InternalServerError"
+
+components:
+  schemas:
+    TimesheetRequest:
+      type: object
+      required: [projectId, userId, workDate, hours]
+      properties:
+        projectId:
+          type: integer
+          format: int64
+        userId:
+          type: integer
+          format: int64
+        workDate:
+          type: string
+          format: date
+        hours:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 24
+
+    TimesheetResponse:
+      allOf:
+        - $ref: "#/components/schemas/TimesheetRequest"
+        - type: object
+          properties:
+            id:
+              type: integer
+              format: int64
+            status:
+              type: string
+              enum: [SUBMITTED, APPROVED, REJECTED]
+
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: integer
+        error:
+          type: string
+        message:
+          type: string
+        path:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+
+  responses:
+
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    Conflict:
+      description: Business rule violation
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
